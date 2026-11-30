@@ -5,16 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#0b5fff">
+<meta name="theme-color" content="#731717">
+<link rel="icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>MBE Atelier</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#6a737d;--ac:#0b5fff;--acx:#fff;--bd:#dfe3e8;--ok:#1a7f37;--err:#c62828;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1e2328;--tx:#e8eaed;--mut:#98a2ad;--ac:#5b9bff;--acx:#0b1220;--bd:#2f363d;--ok:#2e8b4a;--err:#d9534f}}
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#6a737d;--ac:#8b1a1a;--acx:#fff;--bd:#dfe3e8;--ok:#1a7f37;--err:#c62828;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1e2328;--tx:#e8eaed;--mut:#98a2ad;--ac:#c93a3a;--acx:#fff;--bd:#2f363d;--ok:#2e8b4a;--err:#d9534f}}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 h1{font-size:20px;margin:0}h2{font-size:17px;margin:18px 0 6px}
-header.bar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+header.bar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:linear-gradient(180deg,#731717,#3d1313);color:#fff;position:sticky;top:0;z-index:5}
 header.bar h1{flex:1;font-size:18px}
+header.bar .btn.sec{color:#fff;border-color:rgba(255,255,255,.65)}
+header.bar .mut{color:rgba(255,255,255,.85)}
+.lg{height:38px;flex:none}
+a{color:var(--ac)}
+.ban{background:linear-gradient(180deg,#731717,#241818);color:#fff;text-align:center;padding:26px 12px 22px}
+.ban img{height:92px}
+.ban p{margin:12px 0 0;font-weight:600;font-size:17px}
 .pad{padding:12px;max-width:720px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin:10px 0}
 .item{cursor:pointer}
@@ -78,7 +87,7 @@ const socName = id => (soc.find(s => s.id === id) || {}).nom || '';
 const ctName = id => { const c = ctc.find(x => x.id === id); return c ? `${c.prenom || ''} ${c.nom}`.trim() : ''; };
 const bucketOf = r => GER.includes(r.type) ? 'devis-gerants' : 'or-fichiers';
 function toast(m, err){ const t=$('#toast'); t.textContent=m; t.className=err?'err':''; t.style.display='block'; clearTimeout(toast.t); toast.t=setTimeout(()=>t.style.display='none', err?6000:2500); }
-function bar(title, back, right=''){ backFn = back; return `<header class="bar">${back?`<button class="btn sec" id="back" aria-label="Retour">←</button>`:''}<h1>${esc(title)}</h1>${right}</header>`; }
+function bar(title, back, right=''){ backFn = back; return `<header class="bar">${back ? `<button class="btn sec" id="back" aria-label="Retour">←</button>` : `<img class="lg" src="logo-blanc.png" alt="MBE Technique">`}<h1>${esc(title)}</h1>${right}</header>`; }
 document.addEventListener('click', e => {
   if (e.target.closest('#back') && backFn) backFn();
   const a = e.target.closest('a.ph'); if (a){ e.preventDefault(); openPhoto(a.dataset.b, a.dataset.p); }
@@ -96,7 +105,7 @@ async function openPhoto(b, p){
 /* ---------- Connexion ---------- */
 function showLogin(){
   backFn = null;
-  view(`<div class="pad"><h1>MBE Atelier</h1><form id="f" class="card"><label for="em">E-mail</label><input id="em" type="email" autocomplete="username" required><label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="current-password" required><p></p><button class="btn big">Se connecter</button></form></div>`);
+  view(`<div class="ban"><img src="logo-blanc.png" alt="MBE Technique"><p>Des solutions techniques sur-mesure pour vos besoins</p></div><div class="pad"><h1>Atelier</h1><form id="f" class="card"><label for="em">E-mail</label><input id="em" type="email" autocomplete="username" required><label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="current-password" required><p></p><button class="btn big">Se connecter</button></form></div>`);
   $('#f').onsubmit = async e => {
     e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true;
     const {error} = await sb.auth.signInWithPassword({email:$('#em').value.trim(), password:$('#pw').value});
@@ -561,7 +570,8 @@ function buildTable(d, rows){
   const lib = {dp:`Demande de prix`, ha:`Commande d’achat`, devis:`Devis`}[d.type];
   const titre = `${d.numero} · ${lib} · ${new Date(d.date_doc).toLocaleDateString('fr-FR')}` + (socName(d.societe_id) ? ` · ${socName(d.societe_id)}` : '') + (d.ref_externe ? ` · Réf. ${d.ref_externe}` : '');
   const st = 'border:1px solid #999;padding:4px 8px;';
-  const html = `<p><b>${esc(titre)}</b></p><table style="border-collapse:collapse;font-family:sans-serif;font-size:14px"><thead><tr>${head.map((h, i) => `<th style="${st}background:#eee;text-align:${i > 0 && i !== 2 ? 'right' : 'left'}">${h}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map((c, i) => `<td style="${st}text-align:${i > 0 && i !== 2 ? 'right' : 'left'}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+  const html = `<p><img src="${base}logo-noir.png" alt="MBE Technique" height="46"></p><p><b>${esc(titre)}</b></p><table style="border-collapse:collapse;font-family:sans-serif;font-size:14px"><thead><tr>${head.map((h, i) => `<th style="${st}background:#eee;text-align:${i > 0 && i !== 2 ? 'right' : 'left'}">${h}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map((c, i) => `<td style="${st}text-align:${i > 0 && i !== 2 ? 'right' : 'left'}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   const text = titre + '\n' + [head, ...body].map(r => r.join('\t')).join('\n');
   return {html, text};
 }

@@ -5,13 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#731717">
+<link rel="icon" href="icon-180.png">
 <title>Devis à signer</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#6a737d;--ac:#0b5fff;--bd:#dfe3e8;--ok:#1a7f37;--err:#c62828;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1e2328;--tx:#e8eaed;--mut:#98a2ad;--ac:#5b9bff;--bd:#2f363d;--ok:#4cc26a;--err:#ff7b72}}
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#6a737d;--ac:#8b1a1a;--bd:#dfe3e8;--ok:#1a7f37;--err:#c62828;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#14171a;--card:#1e2328;--tx:#e8eaed;--mut:#98a2ad;--ac:#c93a3a;--bd:#2f363d;--ok:#4cc26a;--err:#ff7b72}}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 main{max-width:720px;margin:0 auto;padding:12px}
+.ban{background:linear-gradient(180deg,#731717,#241818);color:#fff;text-align:center;padding:22px 12px 18px}
+.ban img{height:80px}
+.ban p{margin:10px 0 0;font-weight:600;font-size:16px}
 h1{font-size:21px;margin:8px 0}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:12px 0}
 .mut{color:var(--mut);font-size:14px}
@@ -32,6 +37,7 @@ label.chk input{width:22px;height:22px;flex:none;margin-top:2px}
 </style>
 </head>
 <body>
+<header class="ban"><img src="logo-blanc.png" alt="MBE Technique"><p>Des solutions techniques sur-mesure pour vos besoins</p></header>
 <main id="app"><p class="mut">Chargement du devis…</p></main>
 <script>
 const SB_URL = 'https://ykydrnkytytiyhnnwnpp.supabase.co';
