@@ -86,6 +86,8 @@ const view = h => { $('#app').innerHTML = h; window.scrollTo(0,0); };
 const fmt = d => new Date(d).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
 const orn = n => n == null ? `sans OR` : `OR-${String(n).padStart(6,'0')}`;
 const SEUILS = {normal:[7, 14], urgent:[2, 4]};   // jours depuis l’entrée : orange puis rouge (à ajuster avec le client)
+const mapLink = a => `<a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(String(a).replace(/\s*\n\s*/g, ', '))}" target="_blank" rel="noopener">📍 Plan</a>`;
+const oneLine = a => esc(String(a).split('\n').filter(Boolean).join(', '));
 const jours = d => Math.floor((Date.now() - new Date(d)) / 864e5);
 const niveau = r => { const j = jours(r.date_op), [a, b] = SEUILS[r.urgent ? 'urgent' : 'normal']; return j >= b ? 2 : j >= a ? 1 : 0; };
 const badge = (r, clos) => `${r.urgent ? `<span class="tag" style="color:#c62828;border-color:#c62828">🚨 Urgent</span> ` : ''}${clos ? '' : `<span class="tag">⏳ ${jours(r.date_op)} j</span>`}`;
@@ -290,8 +292,10 @@ async function openOR(n){
   const en = (rows||[]).find(r => r.type === 'entree');
   if (!en) return toast(`OR introuvable`, 1);
   const m = await urls(rows);
-  let ct = null; if (en.contact_id){ const rc = await sb.from('t_contact').select('civilite,prenom,nom,mobile,courriel').eq('id', en.contact_id).maybeSingle(); ct = rc.data; }
-  view(bar(orn(n), home) + `<div class="pad"><div class="card"><b>${esc(socName(en.societe_id))}</b>${ct ? `<div>👤 <b>${esc(`${ct.civilite || ''} ${ct.prenom || ''} ${ct.nom}`.trim())}</b>${ct.mobile ? ` · <a href="tel:${esc(ct.mobile)}">📞 ${esc(ct.mobile)}</a>` : ''}${ct.courriel ? ` · <a href="mailto:${esc(ct.courriel)}">✉️</a>` : ''}</div>` : ''}<div>${esc(en.matcop||'')}</div><div class="mut">${fmt(en.date_op)}${en.id_mat?` · ${esc(en.id_mat)}`:''} · ${esc(en.qui||'')}</div>${badge(en, rows.some(r => r.type === 'sortie'))} ${(en.besoins||[]).map(b => ` <span class="tag">${BESOINS[b]||b}</span>`).join('')}${thumbs(en,m)}<button class="btn sec ed" id="edE">Modifier</button></div>
+  let ct = null; if (en.contact_id){ const rc = await sb.from('t_contact').select('civilite,prenom,nom,mobile,courriel,adresse_postale').eq('id', en.contact_id).maybeSingle(); ct = rc.data; }
+  let adr = ct && ct.adresse_postale;
+  if (!adr && en.societe_id){ const rs = await sb.from('t_societe').select('adresse_postale').eq('id', en.societe_id).maybeSingle(); adr = rs.data && rs.data.adresse_postale; }
+  view(bar(orn(n), home) + `<div class="pad"><div class="card"><b>${esc(socName(en.societe_id))}</b>${ct ? `<div>👤 <b>${esc(`${ct.civilite || ''} ${ct.prenom || ''} ${ct.nom}`.trim())}</b>${ct.mobile ? ` · <a href="tel:${esc(ct.mobile)}">📞 ${esc(ct.mobile)}</a>` : ''}${ct.courriel ? ` · <a href="mailto:${esc(ct.courriel)}">✉️</a>` : ''}</div>` : ''}${adr ? `<div class="mut">${oneLine(adr)} · ${mapLink(adr)}</div>` : ''}<div>${esc(en.matcop||'')}</div><div class="mut">${fmt(en.date_op)}${en.id_mat?` · ${esc(en.id_mat)}`:''} · ${esc(en.qui||'')}</div>${badge(en, rows.some(r => r.type === 'sortie'))} ${(en.besoins||[]).map(b => ` <span class="tag">${BESOINS[b]||b}</span>`).join('')}${thumbs(en,m)}<button class="btn sec ed" id="edE">Modifier</button></div>
     <button class="btn big" id="add">Ajouter une ligne</button>
     <button class="btn sec big" id="pn">Ajouter des composants déjà achetés</button>
     ${en.id_mat?`<button class="btn sec big" id="his">Historique du matériel</button>`:''}
@@ -352,12 +356,12 @@ async function ficheSoc(id, edit){
   }
   const ty = s.typologie || [], nomC = c => `${c.civilite || ''} ${c.prenom || ''} ${c.nom}`.trim();
   const web = s.site_web ? (/^https?:/i.test(s.site_web) ? s.site_web : 'https://' + s.site_web) : '';
-  const cl = cs.map(c => `<div class="card" style="display:flex;gap:10px;align-items:center">${avatar(c, pm)}<div style="flex:1"><b>${esc(nomC(c))}</b>${c.id === s.contact_principal_id ? ` <span class="tag">principal</span>` : ''}<div class="mut">${c.mobile ? `<a href="tel:${esc(c.mobile)}">📞 ${esc(c.mobile)}</a> ` : ''}${c.courriel ? `<a href="mailto:${esc(c.courriel)}">✉️ ${esc(c.courriel)}</a>` : ''}</div><button class="btn sec ed" data-c="${c.id}">Modifier</button></div></div>`).join('') || `<p class="mut">Aucun contact.</p>`;
+  const cl = cs.map(c => `<div class="card" style="display:flex;gap:10px;align-items:center">${avatar(c, pm)}<div style="flex:1"><b>${esc(nomC(c))}</b>${c.id === s.contact_principal_id ? ` <span class="tag">principal</span>` : ''}<div class="mut">${c.mobile ? `<a href="tel:${esc(c.mobile)}">📞 ${esc(c.mobile)}</a> ` : ''}${c.courriel ? `<a href="mailto:${esc(c.courriel)}">✉️ ${esc(c.courriel)}</a>` : ''}</div>${c.adresse_postale ? `<div class="mut">${oneLine(c.adresse_postale)} · ${mapLink(c.adresse_postale)}</div>` : ''}<button class="btn sec ed" data-c="${c.id}">Modifier</button></div></div>`).join('') || `<p class="mut">Aucun contact.</p>`;
   if (id && !edit){
     const adr = (s.adresse_postale || '').split('\n').filter(Boolean).join(', ');
     view(bar(s.nom, societes, `<button class="btn sec" id="ed">Modifier</button>`) + `<div class="pad"><div class="card">
       <div>${s.categorie ? `<span class="tag">${CATS[s.categorie]}</span> ` : ''}${ty.map(t => `<span class="tag">${TYPS[t] || t}</span>`).join(' ')} ${s.forme_juridique ? `<span class="mut">${esc(s.forme_juridique)}</span>` : ''}</div>
-      ${adr ? `<div class="mut">${esc(adr)}</div>` : ''}
+      ${adr ? `<div class="mut">${esc(adr)} · ${mapLink(s.adresse_postale)}</div>` : ''}
       <div>${s.standard ? `<a href="tel:${esc(s.standard)}">📞 ${esc(s.standard)}</a> ` : ''}${web ? `<a href="${esc(web)}" target="_blank" rel="noopener">🌐 Site</a>` : ''}</div>
       ${s.siret ? `<div class="mut">SIRET ${esc(s.siret)}</div>` : ''}${s.notes ? `<div>${esc(s.notes)}</div>` : ''}${tarif ? `<div><b>Tarif :</b> ${esc(tarif)}</div>` : ''}</div>
       <h2>Contacts</h2>${cl}<button class="btn sec big" id="nc">＋ Nouveau contact</button></div>`);
@@ -410,6 +414,7 @@ function ficheContact(sid, c){
     <label for="nm">Nom</label><input id="nm" value="${esc(c.nom || '')}" required>
     <label for="mo">Mobile</label><input id="mo" type="tel" value="${esc(c.mobile || '')}">
     <label for="cm">E-mail</label><input id="cm" type="email" value="${esc(c.courriel || '')}">
+    <label for="ad">Adresse</label><textarea id="ad" rows="3">${esc(c.adresse_postale || '')}</textarea>
     <label>Photo</label><div id="pv"></div>
     <div class="row"><label class="btn" for="pfc" style="display:flex;align-items:center;justify-content:center;margin:0">📷 Prendre une photo</label><label class="btn sec" for="pf" style="display:flex;align-items:center;justify-content:center;margin:0">🖼️ Galerie</label></div>
     <input id="pfc" type="file" accept="image/*" capture="environment" hidden><input id="pf" type="file" accept="image/*" hidden>
@@ -421,7 +426,7 @@ function ficheContact(sid, c){
     e.preventDefault(); const b = e.target.querySelector('button.big'); b.disabled = true;
     const f = $('#pfc').files[0] || $('#pf').files[0]; let photo = c.photo || null;
     if (f){ try { photo = await upload(f, 'or-fichiers', 'contacts', '', 600); } catch(err){ toast(err.message || String(err), 1); b.disabled = false; return; } }
-    const body = {photo, societe_id:sid, civilite:$('#ci').value || null, prenom:$('#pr').value.trim() || null, nom:$('#nm').value.trim(), mobile:$('#mo').value.trim() || null, courriel:$('#cm').value.trim() || null, notes:$('#nt').value.trim() || null};
+    const body = {photo, societe_id:sid, civilite:$('#ci').value || null, prenom:$('#pr').value.trim() || null, nom:$('#nm').value.trim(), mobile:$('#mo').value.trim() || null, courriel:$('#cm').value.trim() || null, adresse_postale:$('#ad').value.trim() || null, notes:$('#nt').value.trim() || null};
     const {error} = c.id ? await sb.from('t_contact').update(body).eq('id', c.id) : await sb.from('t_contact').insert(body);
     if (error){ toast(error.message, 1); b.disabled = false; return; }
     await loadRefs(); toast(`Contact enregistré`); sid ? ficheSoc(sid) : trombi();
