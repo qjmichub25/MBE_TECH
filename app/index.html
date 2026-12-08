@@ -140,6 +140,7 @@ async function home(){
      <button class="btn sec big" id="cmd">À commander / affecter</button>
      ${me.role === 'gerant' ? `<button class="btn sec big" id="dv">Devis</button>` : ''}
      <button class="btn sec big" id="scs">Sociétés et contacts</button>
+     <button class="btn sec big" id="nct">＋ Nouveau contact</button>
      <button class="btn sec big" id="trb">Trombinoscope</button>
      <h2>OR en cours</h2><div id="list" class="mut">Chargement…</div><h2>🔓 Documents ouverts</h2><div id="docs" class="mut"></div><h2>Prestations à exécuter</h2><div id="px" class="mut"></div></div>`);
   $('#out').onclick = () => sb.auth.signOut();
@@ -148,6 +149,7 @@ async function home(){
   $('#cmd').onclick = aCommander;
   if ($('#dv')) $('#dv').onclick = devisList;
   $('#scs').onclick = societes;
+  $('#nct').onclick = () => ficheContact(null, null);
   $('#trb').onclick = trombi;
   $('#go').onclick = async () => { const v = $('#q').value.trim(); if (!v) return; if (/^\d+$/.test(v)) openOR(+v); else if (!(await openDocByNum(v))) lookup(v); };
   const {data, error} = await sb.from('v_or_en_cours').select('n_or,date_op,id_mat,matcop,societe_id,contact_id,urgent').order('date_op');
@@ -409,6 +411,7 @@ async function ficheSoc(id, edit){
 function ficheContact(sid, c){
   c = c || {};
   view(bar(c.id ? `Modifier le contact` : `Nouveau contact`, () => sid ? ficheSoc(sid) : trombi()) + `<form id="f" class="pad"><div class="card">
+    <label>Société</label>${cb('cS', `Rechercher ou créer une société…`)}<div hidden>${cb('cC', '')}</div>
     <label for="ci">Civilité</label><select id="ci">${opts(CIV, c.civilite, true)}</select>
     <label for="pr">Prénom</label><input id="pr" value="${esc(c.prenom || '')}">
     <label for="nm">Nom</label><input id="nm" value="${esc(c.nom || '')}" required>
@@ -422,19 +425,22 @@ function ficheContact(sid, c){
   if (c.photo) sign([c.photo]).then(m => { if (m[c.photo]) $('#pv').innerHTML = `<img class="av" style="width:96px;height:96px" src="${esc(m[c.photo])}" alt="">`; });
   const pick = (a, b) => { $(a).onchange = () => { $(b).value = ''; const f = $(a).files[0]; if (f) $('#pv').innerHTML = `<img class="av" style="width:96px;height:96px" src="${URL.createObjectURL(f)}" alt="">`; }; };
   pick('#pfc', '#pf'); pick('#pf', '#pfc');
+  const P = pair('#cS', '#cC', ''); P.s.set(sid);
   $('#f').onsubmit = async e => {
     e.preventDefault(); const b = e.target.querySelector('button.big'); b.disabled = true;
+    const ns = P.s.get() || null;
+    if (!c.id && ctc.some(x => (x.prenom || '').toLowerCase() === $('#pr').value.trim().toLowerCase() && x.nom.toLowerCase() === $('#nm').value.trim().toLowerCase()) && !confirm(`Un contact porte déjà ce nom. Créer quand même ?`)){ b.disabled = false; return; }
     const f = $('#pfc').files[0] || $('#pf').files[0]; let photo = c.photo || null;
     if (f){ try { photo = await upload(f, 'or-fichiers', 'contacts', '', 600); } catch(err){ toast(err.message || String(err), 1); b.disabled = false; return; } }
-    const body = {photo, societe_id:sid, civilite:$('#ci').value || null, prenom:$('#pr').value.trim() || null, nom:$('#nm').value.trim(), mobile:$('#mo').value.trim() || null, courriel:$('#cm').value.trim() || null, adresse_postale:$('#ad').value.trim() || null, notes:$('#nt').value.trim() || null};
+    const body = {photo, societe_id:ns, civilite:$('#ci').value || null, prenom:$('#pr').value.trim() || null, nom:$('#nm').value.trim(), mobile:$('#mo').value.trim() || null, courriel:$('#cm').value.trim() || null, adresse_postale:$('#ad').value.trim() || null, notes:$('#nt').value.trim() || null};
     const {error} = c.id ? await sb.from('t_contact').update(body).eq('id', c.id) : await sb.from('t_contact').insert(body);
     if (error){ toast(error.message, 1); b.disabled = false; return; }
-    await loadRefs(); toast(`Contact enregistré`); sid ? ficheSoc(sid) : trombi();
+    await loadRefs(); toast(`Contact enregistré`); ns ? ficheSoc(ns) : trombi();
   };
 }
 
 async function trombi(){
-  view(bar(`Trombinoscope`, home) + `<div class="pad"><input id="tq" placeholder="Rechercher un nom ou une société…" autocomplete="off"><div id="tg" class="grid"></div></div>`);
+  view(bar(`Trombinoscope`, home) + `<div class="pad"><div class="row"><input id="tq" placeholder="Rechercher un nom ou une société…" autocomplete="off"><button class="btn" id="nt">＋ Nouveau</button></div><div id="tg" class="grid"></div></div>`);
   const {data, error} = await sb.from('t_contact').select('id,prenom,nom,mobile,photo,societe_id').order('nom');
   if (error) return toast(error.message, 1);
   const pm = await sign(data.filter(c => c.photo).map(c => c.photo));
@@ -442,6 +448,7 @@ async function trombi(){
   const draw = () => { const q = nz($('#tq').value.trim());
     $('#tg').innerHTML = data.filter(c => !q || nz(`${c.prenom || ''} ${c.nom} ${socName(c.societe_id)}`).includes(q)).map(c => `<div class="card tc item" data-c="${c.id}">${avatar(c, pm)}<div><b>${esc(`${c.prenom || ''} ${c.nom}`.trim())}</b></div><div class="mut">${esc(socName(c.societe_id))}</div>${c.mobile ? `<a href="tel:${esc(c.mobile)}">📞 ${esc(c.mobile)}</a>` : ''}</div>`).join('') || `<p class="mut">Aucun contact.</p>`; };
   $('#tq').oninput = draw; draw();
+  $('#nt').onclick = () => ficheContact(null, null);
   $('#tg').onclick = e => {
     if (e.target.closest('a')) return;
     const el = e.target.closest('[data-c]'); if (!el) return;
@@ -706,12 +713,12 @@ function combo(box, o){
 function pair(idS, idC, kind){
   let sp, cp;
   sp = combo($(idS), {
-    items: () => soc.filter(s => !(s.typologie || []).length || s.typologie.includes(kind)).map(s => ({id:s.id, label:s.nom})),
+    items: () => soc.filter(s => !kind || !(s.typologie || []).length || s.typologie.includes(kind)).map(s => ({id:s.id, label:s.nom})),
     find: k => { const x = soc.find(y => y.id === k); return x && {id:x.id, label:x.nom}; },
     make: async t => {
       const ex = soc.find(y => y.nom.trim().toLowerCase() === t.toLowerCase());   // existe déjà sous un autre type : on lui ajoute ce type
-      if (ex){ const ty = [...new Set([...(ex.typologie || []), kind])]; const {error} = await sb.from('t_societe').update({typologie:ty}).eq('id', ex.id); if (error) throw error; ex.typologie = ty; return {id:ex.id, label:ex.nom}; }
-      const {data, error} = await sb.from('t_societe').insert({nom:t, typologie:[kind]}).select('id,nom,typologie').single(); if (error) throw error; soc.push(data); return {id:data.id, label:data.nom}; },
+      if (ex){ if (!kind) return {id:ex.id, label:ex.nom}; const ty = [...new Set([...(ex.typologie || []), kind])]; const {error} = await sb.from('t_societe').update({typologie:ty}).eq('id', ex.id); if (error) throw error; ex.typologie = ty; return {id:ex.id, label:ex.nom}; }
+      const {data, error} = await sb.from('t_societe').insert({nom:t, typologie:kind ? [kind] : []}).select('id,nom,typologie').single(); if (error) throw error; soc.push(data); return {id:data.id, label:data.nom}; },
     change: id => { const c = ctc.find(x => x.id === cp.val()); if (c && id && c.societe_id !== id) cp.set(''); }
   });
   cp = combo($(idC), {
