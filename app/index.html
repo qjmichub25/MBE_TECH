@@ -88,6 +88,7 @@ const orn = n => n == null ? `sans OR` : `OR-${String(n).padStart(6,'0')}`;
 const SEUILS = {normal:[7, 14], urgent:[2, 4]};   // jours depuis l’entrée : orange puis rouge (à ajuster avec le client)
 const mapLink = a => `<a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(String(a).replace(/\s*\n\s*/g, ', '))}" target="_blank" rel="noopener">📍 Plan</a>`;
 const oneLine = a => esc(String(a).split('\n').filter(Boolean).join(', '));
+const ld = d => { const t = new Date(d); return new Date(t - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const jours = d => Math.floor((Date.now() - new Date(d)) / 864e5);
 const niveau = r => { const j = jours(r.date_op), [a, b] = SEUILS[r.urgent ? 'urgent' : 'normal']; return j >= b ? 2 : j >= a ? 1 : 0; };
 const badge = (r, clos) => `${r.urgent ? `<span class="tag" style="color:#c62828;border-color:#c62828">🚨 Urgent</span> ` : ''}${clos ? '' : `<span class="tag">⏳ ${jours(r.date_op)} j</span>`}`;
@@ -286,7 +287,7 @@ const thumbs = (r, m) => {
     return /\.pdf$/i.test(p) ? `<a class="tag ph" href="#" ${d}>PDF</a>` : `<a class="ph" href="#" ${d}><img src="${esc(u)}" alt="" loading="lazy"></a>`; }).join('');
   return t ? `<div class="thumbs">${t}</div>` : '';
 };
-const line = (r, m) => `<div class="card"><div><b>${TYPES[r.type]||r.type}</b> <span class="mut">${fmt(r.date_op)} · ${esc(r.qui||'')}</span>${r.type==='ha'&&r.pu_achat==null?` <span class="tag">⚠️ prix d’achat manquant</span>`:''}</div><select class="et" data-id="${r.id}" aria-label="État">${etOpts(r.etat)}</select><button class="btn sec ed" data-id="${r.id}">Modifier</button>${r.matcop?`<div>${esc(r.matcop)}</div>`:''}<div class="mut">${r.qte} ${UNITES[r.unite]||''}${(r.doc?r.doc.societe_id:r.societe_id)?` · ${esc(socName(r.doc?r.doc.societe_id:r.societe_id))}`:''}${(r.doc?r.doc.contact_id:r.contact_id)?` · ${esc(ctName(r.doc?r.doc.contact_id:r.contact_id))}`:''}${r.doc?` <a class="tag dc" href="#" data-d="${r.doc_id}">${esc(r.doc.numero)}</a>`:(['dp','ha','devis'].includes(r.type)?` <span class="tag">non affectée</span>`:'')}${r.pu_achat!=null?` · achat ${r.pu_achat} € HT`:''}</div>${thumbs(r,m)}</div>`;
+const line = (r, m) => `<div class="card"><div><b>${TYPES[r.type]||r.type}</b> <span class="mut">${fmt(r.date_op)} · ${esc(r.qui||'')}</span>${r.type==='ha'&&r.pu_achat==null?` <span class="tag">⚠️ prix d’achat manquant</span>`:''}</div><select class="et" data-id="${r.id}" aria-label="État">${etOpts(r.etat)}</select><button class="btn sec ed" data-id="${r.id}">Modifier</button>${r.matcop?`<div>${esc(r.matcop)}</div>`:''}${r.observation ? `<div class="mut" style="white-space:pre-wrap">💬 ${esc(r.observation)}</div>` : ''}<div class="mut">${r.qte} ${UNITES[r.unite]||''}${(r.doc?r.doc.societe_id:r.societe_id)?` · ${esc(socName(r.doc?r.doc.societe_id:r.societe_id))}`:''}${(r.doc?r.doc.contact_id:r.contact_id)?` · ${esc(ctName(r.doc?r.doc.contact_id:r.contact_id))}`:''}${r.doc?` <a class="tag dc" href="#" data-d="${r.doc_id}">${esc(r.doc.numero)}</a>`:(['dp','ha','devis'].includes(r.type)?` <span class="tag">non affectée</span>`:'')}${r.pu_achat!=null?` · achat ${r.pu_achat} € HT`:''}</div>${thumbs(r,m)}</div>`;
 
 async function openOR(n){
   const {data:rows, error} = await sb.from('t_or').select('*, doc:t_doc(numero,societe_id,contact_id)').eq('n_or',n).order('date_op');
@@ -297,7 +298,7 @@ async function openOR(n){
   let ct = null; if (en.contact_id){ const rc = await sb.from('t_contact').select('civilite,prenom,nom,mobile,courriel,adresse_postale').eq('id', en.contact_id).maybeSingle(); ct = rc.data; }
   let adr = ct && ct.adresse_postale;
   if (!adr && en.societe_id){ const rs = await sb.from('t_societe').select('adresse_postale').eq('id', en.societe_id).maybeSingle(); adr = rs.data && rs.data.adresse_postale; }
-  view(bar(orn(n), home) + `<div class="pad"><div class="card"><b>${esc(socName(en.societe_id))}</b>${ct ? `<div>👤 <b>${esc(`${ct.civilite || ''} ${ct.prenom || ''} ${ct.nom}`.trim())}</b>${ct.mobile ? ` · <a href="tel:${esc(ct.mobile)}">📞 ${esc(ct.mobile)}</a>` : ''}${ct.courriel ? ` · <a href="mailto:${esc(ct.courriel)}">✉️</a>` : ''}</div>` : ''}${adr ? `<div class="mut">${oneLine(adr)} · ${mapLink(adr)}</div>` : ''}<div>${esc(en.matcop||'')}</div><div class="mut">${fmt(en.date_op)}${en.id_mat?` · ${esc(en.id_mat)}`:''} · ${esc(en.qui||'')}</div>${badge(en, rows.some(r => r.type === 'sortie'))} ${(en.besoins||[]).map(b => ` <span class="tag">${BESOINS[b]||b}</span>`).join('')}${thumbs(en,m)}<button class="btn sec ed" id="edE">Modifier</button></div>
+  view(bar(orn(n), home) + `<div class="pad"><div class="card"><b>${esc(socName(en.societe_id))}</b>${ct ? `<div>👤 <b>${esc(`${ct.civilite || ''} ${ct.prenom || ''} ${ct.nom}`.trim())}</b>${ct.mobile ? ` · <a href="tel:${esc(ct.mobile)}">📞 ${esc(ct.mobile)}</a>` : ''}${ct.courriel ? ` · <a href="mailto:${esc(ct.courriel)}">✉️</a>` : ''}</div>` : ''}${adr ? `<div class="mut">${oneLine(adr)} · ${mapLink(adr)}</div>` : ''}<div>${esc(en.matcop||'')}</div>${en.observation ? `<div class="mut" style="white-space:pre-wrap">💬 ${esc(en.observation)}</div>` : ''}<div class="mut">${fmt(en.date_op)}${en.id_mat?` · ${esc(en.id_mat)}`:''} · ${esc(en.qui||'')}</div>${badge(en, rows.some(r => r.type === 'sortie'))} ${(en.besoins||[]).map(b => ` <span class="tag">${BESOINS[b]||b}</span>`).join('')}${thumbs(en,m)}<button class="btn sec ed" id="edE">Modifier</button></div>
     <button class="btn big" id="add">Ajouter une ligne</button>
     <button class="btn sec big" id="pn">Ajouter des composants déjà achetés</button>
     ${en.id_mat?`<button class="btn sec big" id="his">Historique du matériel</button>`:''}
@@ -749,18 +750,21 @@ function initSig(){
 
 /* ---------- Nouvelle entrée ---------- */
 function neuf(code, en){
-  view(bar(en ? `Modifier l’entrée` : `Nouvelle entrée`, en ? () => openOR(en.n_or) : home) + `<form id="f" class="pad"><div class="card"><label for="code">Code QR</label><input id="code" value="${esc(code)}" placeholder="facultatif"><label>Société (client)</label>${cb('pS', `Rechercher ou créer une société…`)}<label>Contact</label>${cb('pC', `Rechercher ou créer un contact…`)}<label for="txt">Matériel</label><textarea id="txt" rows="3" placeholder="Ex. Ampli Crest 9001, ventilation bruyante" required></textarea><label>Besoins du client</label>${Object.entries(BESOINS).map(([k,v]) => `<label class="chk"><input type="checkbox" name="bs" value="${k}"> ${v}</label>`).join('')}<label class="chk"><input type="checkbox" id="ur"> 🚨 Réparation urgente (tarif urgent)</label><label for="ph">Photos</label><input id="ph" type="file" accept="image/*" multiple><label>Signature du client (dépôt)</label><canvas id="sg"></canvas><button type="button" class="btn sec" id="sgc">Effacer</button></div><button class="btn big">Créer l’entrée</button></form>`);
+  view(bar(en ? `Modifier l’entrée` : `Nouvelle entrée`, en ? () => openOR(en.n_or) : home) + `<form id="f" class="pad"><div class="card"><label for="code">Code QR</label><input id="code" value="${esc(code)}" placeholder="facultatif"><label>Société (client)</label>${cb('pS', `Rechercher ou créer une société…`)}<label>Contact</label>${cb('pC', `Rechercher ou créer un contact…`)}<label for="txt">Matériel (marque, modèle, quantité)</label><textarea id="txt" rows="2" placeholder="Ex. Behringer X32 Full" required></textarea>
+    <label for="obs">Commentaires client / descriptif de la panne</label><textarea id="obs" rows="4" placeholder="Ce que dit le client : symptômes, circonstances…"></textarea>
+    <label for="dd">Date de dépôt</label><input id="dd" type="date" value="${ld(Date.now())}"><label>Besoins du client</label>${Object.entries(BESOINS).map(([k,v]) => `<label class="chk"><input type="checkbox" name="bs" value="${k}"> ${v}</label>`).join('')}<label class="chk"><input type="checkbox" id="ur"> 🚨 Réparation urgente (tarif urgent)</label><label for="ph">Photos</label><input id="ph" type="file" accept="image/*" multiple><label>Signature du client (dépôt)</label><canvas id="sg"></canvas><button type="button" class="btn sec" id="sgc">Effacer</button></div><button class="btn big">Créer l’entrée</button></form>`);
   const getSig = initSig();
   const P = pair('#pS', '#pC', 'client');
   if (en){
-    $('#code').value = en.id_mat || ''; P.s.set(en.societe_id); P.c.set(en.contact_id); $('#txt').value = en.matcop || ''; $('#ur').checked = !!en.urgent;
+    $('#code').value = en.id_mat || ''; P.s.set(en.societe_id); P.c.set(en.contact_id); $('#txt').value = en.matcop || ''; $('#ur').checked = !!en.urgent; $('#obs').value = en.observation || ''; $('#dd').value = ld(en.date_op);
     (en.besoins || []).forEach(b => { const i = document.querySelector(`input[name=bs][value=${b}]`); if (i) i.checked = true; });
   }
   $('#f').onsubmit = async e => {
     e.preventDefault(); const b = e.target.querySelector('button.big'); b.disabled = true;
     try {
       if (!P.s.get()) throw new Error(`Choisissez ou créez une société`);
-      const body = {id_mat:$('#code').value.trim()||null, societe_id:P.s.get(), contact_id:P.c.get() || null, urgent:$('#ur').checked, matcop:$('#txt').value.trim(), besoins:[...document.querySelectorAll('input[name=bs]:checked')].map(i => i.value)};
+      const body = {id_mat:$('#code').value.trim()||null, societe_id:P.s.get(), contact_id:P.c.get() || null, urgent:$('#ur').checked, observation:$('#obs').value.trim() || null, matcop:$('#txt').value.trim(), besoins:[...document.querySelectorAll('input[name=bs]:checked')].map(i => i.value)};
+      const dd = $('#dd').value; if (dd && dd !== (en ? ld(en.date_op) : ld(Date.now()))) body.date_op = new Date(dd + 'T12:00:00').toISOString();
       const {data, error} = en ? await sb.from('t_or').update(body).eq('id', en.id).select('id,n_or').single()
                                : await sb.from('t_or').insert({type:'entree', ...body}).select('id,n_or').single();
       if (error) throw error;
@@ -782,6 +786,7 @@ function addLine(en, r){
   view(bar(`${r ? `Modifier` : `Ligne`} · ${orn(en.n_or)}`, () => openOR(en.n_or)) + `<form id="f" class="pad"><div class="card">
     <label for="ty">Type</label><select id="ty">${types.map(t => `<option value="${t}">${TYPES[t]}</option>`).join('')}</select>
     <label for="txt">Description</label><textarea id="txt" rows="3"></textarea>
+    <label for="ob">Observations</label><textarea id="ob" rows="2"></textarea>
     <div class="row"><div><label for="qte">Quantité</label><input id="qte" type="number" step="0.01" min="0" value="1" inputmode="decimal"></div><div><label for="un">Unité</label><select id="un">${Object.entries(UNITES).map(([k,v]) => `<option value="${k}">${v}</option>`).join('')}</select></div></div>
     <div id="fo" hidden><label>Fournisseur</label>${cb('fs', `Rechercher ou créer un fournisseur…`)}<label>Contact fournisseur</label>${cb('fc', `Rechercher ou créer un contact…`)}<label for="pu">Prix d’achat HT (€)</label><input id="pu" type="number" step="0.01" min="0" inputmode="decimal"></div>
     <div id="sgw" hidden><label>Signature du client (récupération)</label><canvas id="sg"></canvas><button type="button" class="btn sec" id="sgc">Effacer</button></div>
@@ -790,7 +795,7 @@ function addLine(en, r){
     <button class="btn big">Enregistrer</button></form>`);
   const P = pair('#fs', '#fc', 'fournisseur');
   if (r){
-    $('#ty').value = r.type; $('#ty').disabled = true; $('#txt').value = r.matcop || ''; $('#qte').value = r.qte; $('#un').value = r.unite;
+    $('#ty').value = r.type; $('#ty').disabled = true; $('#txt').value = r.matcop || ''; $('#ob').value = r.observation || ''; $('#qte').value = r.qte; $('#un').value = r.unite;
     P.s.set(r.societe_id); P.c.set(r.contact_id); $('#pu').value = r.pu_achat ?? ''; $('#et').value = r.etat || '';
   }
   const sync = () => { $('#fo').hidden = !FOURN.includes($('#ty').value); $('#sgw').hidden = $('#ty').value !== 'sortie'; };
@@ -802,7 +807,7 @@ function addLine(en, r){
       const type = $('#ty').value, paths = [];
       for (const f of $('#ph').files) paths.push(await upload(f, GER.includes(type) ? 'devis-gerants' : 'or-fichiers', en.n_or));
       if (type === 'sortie'){ const sg = await getSig(); if (sg) paths.push(await upload(sg, 'or-fichiers', en.n_or, 'signature_')); }
-      const row = {type, entree_id:en.id, matcop:$('#txt').value.trim()||null, qte:parseFloat($('#qte').value)||1, unite:$('#un').value, pieces_jointes:[...(r ? r.pieces_jointes || [] : []), ...paths]};
+      const row = {type, entree_id:en.id, matcop:$('#txt').value.trim()||null, observation:$('#ob').value.trim()||null, qte:parseFloat($('#qte').value)||1, unite:$('#un').value, pieces_jointes:[...(r ? r.pieces_jointes || [] : []), ...paths]};
       if (FOURN.includes(type)){ row.societe_id = P.s.get() || null; row.contact_id = P.c.get() || null; row.pu_achat = $('#pu').value ? parseFloat($('#pu').value) : null; }
       if (r || $('#et').value) row.etat = $('#et').value || null;
       const {error} = r ? await sb.from('t_or').update(row).eq('id', r.id) : await sb.from('t_or').insert(row);
